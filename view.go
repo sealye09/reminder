@@ -43,37 +43,17 @@ func (a *app) header(c *ui.Context, t *ui.Theme) {
 	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
 		ui.Text(c, "提醒").FontSize(22).Bold()
 		ui.Spacer(c)
-		if next := a.nextLabel(time.Now()); next != "" {
-			ui.Text(c, next).FontSize(12).TextColor(t.TextMuted).Shrink(0)
-		}
-		ui.Text(c, a.countLabel()).FontSize(12).TextColor(t.TextMuted).Shrink(0)
+		ui.Text(c, a.countLabel()).FontSize(12).TextColor(t.TextMuted)
 	})
 }
 
-// nextLabel is the header's line for when the next reminder comes, in the
-// words of the near days and by date beyond them.
-func (a *app) nextLabel(now time.Time) string {
-	at, ok := a.earliestDue(now)
-	if !ok {
-		return ""
+// nextTimeText is when one reminder comes next, as the editor card shows
+// it; a paused reminder comes never.
+func (a *app) nextTimeText(r reminder, now time.Time) string {
+	if !r.Enabled {
+		return "已暂停"
 	}
-	return "下次提醒 " + a.whenText(now, at)
-}
-
-// earliestDue is when the enabled reminder due first comes.
-func (a *app) earliestDue(now time.Time) (time.Time, bool) {
-	var at time.Time
-	found := false
-	for i := range a.settings.Reminders {
-		r := &a.settings.Reminders[i]
-		if !r.Enabled {
-			continue
-		}
-		if d := nextDue(now, *r); !found || d.Before(at) {
-			at, found = d, true
-		}
-	}
-	return at, found
+	return a.whenText(now, nextDue(now, r))
 }
 
 // whenText writes the time a reminder is due: today, tomorrow and the day
@@ -224,6 +204,13 @@ func (a *app) editor(c *ui.Context, t *ui.Theme, narrow bool) {
 						if ui.Switch(c, &on).Changed() {
 							a.setReminderEnabled(r.ID, on)
 						}
+					})
+					ui.Field(c, "下次提醒", func() {
+						color := t.Text
+						if !r.Enabled {
+							color = t.TextMuted
+						}
+						ui.Text(c, a.nextTimeText(*r, time.Now())).FontSize(13).TextColor(color)
 					})
 				})
 				ui.Divider(c)

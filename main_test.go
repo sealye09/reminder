@@ -85,34 +85,31 @@ func TestNextInterval(t *testing.T) {
 	}
 }
 
-func TestNextLabel(t *testing.T) {
+func TestNextTimeText(t *testing.T) {
 	a := newTestApp(t)
 	now := local(2026, 10, 29, 12, 0) // a Thursday
-	a.settings.Reminders = []reminder{
-		{ID: "off", Enabled: false, Repeat: repeatDaily, Hour: 13},
-		{ID: "next", Enabled: true, Repeat: repeatDaily, Hour: 15, Minute: 5},
-	}
+	r := reminder{Enabled: true, Repeat: repeatDaily, Hour: 15, Minute: 5}
 
-	if got, want := a.nextLabel(now), "下次提醒 今天 15:05"; got != want {
+	if got, want := a.nextTimeText(r, now), "今天 15:05"; got != want {
 		t.Errorf("later today: got %q, want %q", got, want)
 	}
 
 	// Past its time of day, a daily reminder comes tomorrow.
-	a.settings.Reminders[1].Hour, a.settings.Reminders[1].Minute = 9, 0
-	if got, want := a.nextLabel(now), "下次提醒 明天 09:00"; got != want {
+	r.Hour, r.Minute = 9, 0
+	if got, want := a.nextTimeText(r, now), "明天 09:00"; got != want {
 		t.Errorf("tomorrow: got %q, want %q", got, want)
 	}
 
 	// Days beyond tomorrow are written by date.
-	a.settings.Reminders[1].Repeat = repeatWeekly
-	a.settings.Reminders[1].Weekday = int(time.Monday)
-	if got, want := a.nextLabel(now), "下次提醒 11月2日 09:00"; got != want {
+	r.Repeat = repeatWeekly
+	r.Weekday = int(time.Monday)
+	if got, want := a.nextTimeText(r, now), "11月2日 09:00"; got != want {
 		t.Errorf("later this week: got %q, want %q", got, want)
 	}
 
-	a.settings.Reminders[1].Enabled = false
-	if got := a.nextLabel(now); got != "" {
-		t.Errorf("without an enabled reminder: got %q", got)
+	r.Enabled = false
+	if got, want := a.nextTimeText(r, now), "已暂停"; got != want {
+		t.Errorf("paused: got %q, want %q", got, want)
 	}
 }
 
