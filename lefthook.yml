@@ -1,0 +1,13 @@
+# Git hooks managed by lefthook. After editing, run `lefthook install`.
+pre-commit:
+  commands:
+    # Format the staged Go files in place and keep them staged.
+    fmt:
+      glob: "*.go"
+      run: gofmt -w {staged_files}
+      stage_fixed: true
+    # golangci-lint checks whole packages, so it runs on the project
+    # instead of the staged files; the glob keeps it off non-Go commits.
+    lint:
+      glob: "*.go"
+      run: golangci-lint run

@@ -24,8 +24,11 @@ Go 由 [mise](https://mise.jdx.dev/) 管理（见 `mise.toml` 中的 `go = "1.27
 mise install
 go tool mygo dev     # 或 mise run dev，改 .go 文件后自动重启
 go test ./...        # 或 mise run test，视图测试无需窗口
+mise run lint        # golangci-lint 全项目检查
 go tool mygo build   # 或 mise run build，产物在 build/windows-amd64/
 ```
+
+Git 提交时 [lefthook](https://lefthook.dev/) 的 pre-commit 钩子会先 `gofmt` 暂存的 `.go` 文件，再跑 `golangci-lint`；克隆后执行一次 `lefthook install` 即可启用。
 
 打包结果：
 

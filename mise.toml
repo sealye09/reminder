@@ -1,5 +1,7 @@
 [tools]
 go = "1.27.3"
+golangci-lint = "latest"
+lefthook = "latest"
 
 [tasks.dev]
 description = "Run the app with live reload"
@@ -12,3 +14,11 @@ run = "go tool mygo build"
 [tasks.test]
 description = "Run the tests"
 run = "go test ./..."
+
+[tasks.fmt]
+description = "Format the Go files"
+run = "go fmt ./..."
+
+[tasks.lint]
+description = "Run the linter"
+run = "golangci-lint run"

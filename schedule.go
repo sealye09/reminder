@@ -24,10 +24,7 @@ func (a *app) schedule() {
 		var timer *time.Timer
 		var due <-chan time.Time
 		if p.Enabled && len(p.Items) > 0 {
-			d := time.Until(p.Items[0].At)
-			if d < 0 {
-				d = 0
-			}
+			d := max(time.Until(p.Items[0].At), 0)
 			timer = time.NewTimer(d)
 			due = timer.C
 		}
