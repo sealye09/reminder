@@ -1,0 +1,14 @@
+{
+  "name": "Reminder",
+  "identifier": "dev.reminder.app",
+  "version": "0.1.0",
+  "out": "build",
+  "windows": {
+    "displayName": "提醒",
+    "installDirName": "Reminder"
+  },
+  "linux": {
+    "webview": false,
+    "categories": ["Utility"]
+  }
+}

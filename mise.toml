@@ -1,0 +1,14 @@
+[tools]
+go = "1.27.3"
+
+[tasks.dev]
+description = "Run the app with live reload"
+run = "go tool mygo dev"
+
+[tasks.build]
+description = "Package the app into build/"
+run = "go tool mygo build"
+
+[tasks.test]
+description = "Run the tests"
+run = "go test ./..."
