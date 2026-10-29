@@ -1,10 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"time"
 
-	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
+
+	"reminder/internal/format"
+	"reminder/internal/model"
 )
 
 // breakpoint is the window width under which the list and the editor take
@@ -43,44 +46,23 @@ func (a *app) header(c *ui.Context, t *ui.Theme) {
 	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
 		ui.Text(c, "提醒").FontSize(22).Bold()
 		ui.Spacer(c)
-		ui.Text(c, a.countLabel()).FontSize(12).TextColor(t.TextMuted)
+		ui.Text(c, countLabel(a.settings.Reminders)).FontSize(12).TextColor(t.TextMuted)
 	})
 }
 
-// nextTimeText is when one reminder comes next, as the editor card shows
-// it; a paused reminder comes never.
-func (a *app) nextTimeText(r reminder, now time.Time) string {
-	if !r.Enabled {
-		return "已暂停"
+// countLabel is the line the header shows: how many reminders there are
+// and how many run.
+func countLabel(rs []model.Reminder) string {
+	enabled := 0
+	for i := range rs {
+		if rs[i].Enabled {
+			enabled++
+		}
 	}
-	return a.whenText(now, nextDue(now, r))
-}
-
-// whenText writes the time a reminder is due: today, tomorrow and the day
-// after by name, later days by date, in the user's regional formats.
-func (a *app) whenText(now, at time.Time) string {
-	now, at = now.In(time.Local), at.In(time.Local)
-	clock := a.formatClock(at.Hour(), at.Minute())
-	switch calendarDays(now, at) {
-	case 0:
-		return "今天 " + clock
-	case 1:
-		return "明天 " + clock
-	case 2:
-		return "后天 " + clock
+	if len(rs) == 0 {
+		return "还没有提醒"
 	}
-	date := i18n.FormatDate(a.locale(), at, i18n.DateOptions{Skeleton: "MMMd"})
-	return date + " " + clock
-}
-
-// calendarDays counts the days from now's date to at's, which across a
-// daylight saving change differ from the elapsed hours.
-func calendarDays(now, at time.Time) int {
-	y1, m1, d1 := now.Date()
-	y2, m2, d2 := at.Date()
-	from := time.Date(y1, m1, d1, 0, 0, 0, 0, time.UTC)
-	to := time.Date(y2, m2, d2, 0, 0, 0, 0, time.UTC)
-	return int(to.Sub(from) / (24 * time.Hour))
+	return fmt.Sprintf("%d 条提醒 · %d 条运行中", len(rs), enabled)
 }
 
 // body lays out the list and the editor: side by side while the window is
@@ -136,7 +118,7 @@ func (a *app) reminderRow(c *ui.Context, t *ui.Theme, i int) {
 	}
 	row.OnClick(func() { a.selectReminder(id) })
 	row.Children(func() {
-		title, color := a.messageOf(*r), t.Text
+		title, color := r.Message, t.Text
 		if r.Message == "" {
 			title = "未命名提醒"
 		}
@@ -145,7 +127,7 @@ func (a *app) reminderRow(c *ui.Context, t *ui.Theme, i int) {
 		}
 		ui.Column(c).Grow(1).Gap(2).Children(func() {
 			ui.Text(c, title).FontSize(13).Bold().TextColor(color).SingleLine().Ellipsis("…")
-			ui.Text(c, a.scheduleText(*r)).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, format.ScheduleText(a.locale(), *r)).FontSize(11).TextColor(t.TextMuted)
 		})
 		if !r.Enabled {
 			ui.Text(c, "已暂停").FontSize(11).TextColor(t.TextMuted).Shrink(0)
@@ -183,20 +165,18 @@ func (a *app) editor(c *ui.Context, t *ui.Theme, narrow bool) {
 						}
 					})
 					ui.Field(c, "重复", func() {
-						label := repeatLabel(r.Repeat)
-						if ui.Select(c, &label, a.repeatOptions()).Width(160).Changed() {
-							for _, m := range repeatOrder {
-								if repeatLabel(m) == label {
-									a.setRepeat(r, m)
-									break
-								}
+						cs := repeatChoices()
+						label := model.RepeatLabel(r.Repeat)
+						if ui.Select(c, &label, choiceLabels(cs)).Width(160).Changed() {
+							if m, ok := choiceValue(cs, label); ok {
+								a.setRepeat(r, m)
 							}
 						}
 					})
 					switch r.Repeat {
-					case repeatWeekly:
+					case model.RepeatWeekly:
 						ui.Field(c, "星期", func() { a.weekdayField(c, r) })
-					case repeatInterval:
+					case model.RepeatInterval:
 						ui.Field(c, "间隔", func() { a.intervalField(c, r) })
 					}
 					ui.Field(c, "启用提醒", func() {
@@ -210,7 +190,7 @@ func (a *app) editor(c *ui.Context, t *ui.Theme, narrow bool) {
 						if !r.Enabled {
 							color = t.TextMuted
 						}
-						ui.Text(c, a.nextTimeText(*r, time.Now())).FontSize(13).TextColor(color)
+						ui.Text(c, format.NextTimeText(a.locale(), time.Now(), *r)).FontSize(13).TextColor(color)
 					})
 				})
 				ui.Divider(c)
@@ -224,61 +204,43 @@ func (a *app) editor(c *ui.Context, t *ui.Theme, narrow bool) {
 	})
 }
 
-// setRepeat changes the repeat and, for an interval, starts it now.
-func (a *app) setRepeat(r *reminder, m repeatMode) {
-	if r.Repeat == m {
-		return
-	}
-	r.Repeat = m
-	if m == repeatInterval {
-		if r.Every < 1 {
-			r.Every = 30
+func (a *app) weekdayField(c *ui.Context, r *model.Reminder) {
+	cs := weekdayChoices(a.locale())
+	label := cs[(int(r.Weekday)+6)%7].label
+	if ui.Select(c, &label, choiceLabels(cs)).Width(160).Changed() {
+		if w, ok := choiceValue(cs, label); ok {
+			r.Weekday = w
+			a.changed()
 		}
-		r.NextAt = time.Now().Add(intervalStep(*r))
-	}
-	a.changed()
-}
-
-func (a *app) weekdayField(c *ui.Context, r *reminder) {
-	options := a.weekdayOptions()
-	label := options[(int(r.Weekday)+6)%7]
-	if ui.Select(c, &label, options).Width(160).Changed() {
-		for i, name := range options {
-			if name == label {
-				r.Weekday = (i + 1) % 7
-				break
-			}
-		}
-		a.changed()
 	}
 }
 
-func (a *app) intervalField(c *ui.Context, r *reminder) {
+func (a *app) intervalField(c *ui.Context, r *model.Reminder) {
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		lo, hi := 1.0, 1440.0
-		if r.Unit == unitHours {
+		if r.Unit == model.UnitHours {
 			lo, hi = 1, 168
 		}
 		every := float64(r.Every)
 		if ui.NumberInput(c, &every, lo, hi, 1).Changed() {
 			r.Every = int(every)
-			r.NextAt = time.Now().Add(intervalStep(*r))
+			r.StartInterval(time.Now())
 			a.changed()
 		}
-		unit := unitLabel(r.Unit)
-		if ui.Select(c, &unit, []string{"分钟", "小时"}).Width(100).Changed() {
-			next := unitByLabel(unit)
-			if next != r.Unit {
+		cs := unitChoices()
+		unit := model.UnitLabel(r.Unit)
+		if ui.Select(c, &unit, choiceLabels(cs)).Width(100).Changed() {
+			if next, ok := choiceValue(cs, unit); ok && next != r.Unit {
 				// Keep roughly the same interval: 90 minutes is 2 hours.
-				if next == unitHours {
+				if next == model.UnitHours {
 					r.Every = (r.Every + 59) / 60
 				} else {
 					r.Every *= 60
 				}
 				r.Unit = next
 			}
-			r.normalize()
-			r.NextAt = time.Now().Add(intervalStep(*r))
+			r.Normalize()
+			r.StartInterval(time.Now())
 			a.changed()
 		}
 	})
@@ -287,9 +249,10 @@ func (a *app) intervalField(c *ui.Context, r *reminder) {
 func (a *app) footer(c *ui.Context, t *ui.Theme) {
 	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
 		ui.Text(c, "主题").FontSize(12).TextColor(t.TextMuted)
-		index := themeIndex(a.settings.Theme)
-		if ui.Segmented(c, &index, "跟随系统", "浅色", "深色").Label("主题").Changed() {
-			a.setTheme(themeOrder[index])
+		cs := themeChoices()
+		index := choiceIndex(cs, a.settings.Theme)
+		if ui.Segmented(c, &index, choiceLabels(cs)...).Label("主题").Changed() {
+			a.setTheme(cs[index].value)
 		}
 		ui.Spacer(c)
 		ui.Text(c, "开机自启").FontSize(12).TextColor(t.TextMuted)
@@ -298,13 +261,4 @@ func (a *app) footer(c *ui.Context, t *ui.Theme) {
 			a.setOpenAtLogin(on)
 		}
 	})
-}
-
-func themeIndex(m themeMode) int {
-	for i, t := range themeOrder {
-		if t == m {
-			return i
-		}
-	}
-	return 0
 }

@@ -9,6 +9,8 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+
+	"reminder/internal/model"
 )
 
 //go:embed resources/tray.png
@@ -39,4 +41,16 @@ func main() {
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// themeSource turns the theme the user chose into the source the window
+// chrome and the native view follow.
+func themeSource(m model.ThemeMode) mygo.ThemeSource {
+	switch m {
+	case model.ThemeLight:
+		return mygo.ThemeLight
+	case model.ThemeDark:
+		return mygo.ThemeDark
+	}
+	return mygo.ThemeSystem
 }
