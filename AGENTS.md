@@ -8,13 +8,13 @@ Windows 原生提醒小工具，用 [MyGo](https://github.com/egoist/mygo)（纯
 
 ## 常用命令
 
-| 命令 | 作用 |
-| --- | --- |
-| `mise run dev` | 开发热重载，改 `.go` 文件后自动重启 |
-| `mise run test` | 全部测试，视图测试无需窗口 |
-| `mise run lint` | golangci-lint 全项目检查 |
-| `mise run fmt` | gofmt 格式化 |
-| `mise run build` | 打包到 `build/windows-amd64/` |
+| 命令             | 作用                                |
+| ---------------- | ----------------------------------- |
+| `mise run dev`   | 开发热重载，改 `.go` 文件后自动重启 |
+| `mise run test`  | 全部测试，视图测试无需窗口          |
+| `mise run lint`  | golangci-lint 全项目检查            |
+| `mise run fmt`   | gofmt 格式化                        |
+| `mise run build` | 打包到 `build/windows-amd64/`       |
 
 ## 结构
 
