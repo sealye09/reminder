@@ -178,6 +178,7 @@ func (a *app) editor(c *ui.Context, t *ui.Theme, narrow bool) {
 						ui.Field(c, "星期", func() { a.weekdayField(c, r) })
 					case model.RepeatInterval:
 						ui.Field(c, "间隔", func() { a.intervalField(c, r) })
+						ui.Field(c, "开始时间", func() { a.startField(c, r) })
 					}
 					ui.Field(c, "工作时间", func() { a.workField(c, t, r) })
 					ui.Field(c, "启用提醒", func() {
@@ -225,7 +226,7 @@ func (a *app) intervalField(c *ui.Context, r *model.Reminder) {
 		every := float64(r.Every)
 		if ui.NumberInput(c, &every, lo, hi, 1).Changed() {
 			r.Every = int(every)
-			r.StartInterval(time.Now())
+			r.StartInterval(r.IntervalStart(time.Now()))
 			a.changed()
 		}
 		cs := unitChoices()
@@ -241,10 +242,20 @@ func (a *app) intervalField(c *ui.Context, r *model.Reminder) {
 				r.Unit = next
 			}
 			r.Normalize()
-			r.StartInterval(time.Now())
+			r.StartInterval(r.IntervalStart(time.Now()))
 			a.changed()
 		}
 	})
+}
+
+// startField edits the time of day an interval repeat counts from: the
+// next run is one step after it.
+func (a *app) startField(c *ui.Context, r *model.Reminder) {
+	start := r.IntervalStart(time.Now())
+	if ui.TimeInput(c, &start).Changed() {
+		r.RestartInterval(start)
+		a.changed()
+	}
 }
 
 // workField edits the periods of the day in which a reminder may fire; no

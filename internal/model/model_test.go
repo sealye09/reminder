@@ -1,6 +1,9 @@
 package model
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestNormalizeWorkPeriods(t *testing.T) {
 	r := Reminder{Work: []WorkPeriod{
@@ -57,5 +60,35 @@ func TestWorkPeriodContains(t *testing.T) {
 		if got := night.contains(tc.m); got != tc.want {
 			t.Errorf("night %d minutes: got %t, want %t", tc.m, got, tc.want)
 		}
+	}
+}
+
+func TestRestartInterval(t *testing.T) {
+	r := Reminder{Repeat: RepeatInterval, Every: 30, Unit: UnitMinutes}
+	r.RestartInterval(local(2026, 10, 29, 9, 0))
+
+	// The start keeps its time of day, not its date.
+	start := time.Date(2000, 1, 1, 9, 0, 0, 0, time.Local)
+	if !r.Start.Equal(start) {
+		t.Errorf("start %v, want %v", r.Start, start)
+	}
+	if want := local(2026, 10, 29, 9, 30); !r.NextAt.Equal(want) {
+		t.Errorf("next %v, want %v", r.NextAt, want)
+	}
+
+	// Every day counts from that time of day again.
+	if got, want := r.IntervalStart(local(2026, 10, 30, 8, 0)), local(2026, 10, 30, 9, 0); !got.Equal(want) {
+		t.Errorf("on the next day: counts from %v, want %v", got, want)
+	}
+}
+
+func TestIntervalStartWithoutOne(t *testing.T) {
+	r := Reminder{
+		Repeat: RepeatInterval, Every: 45, Unit: UnitMinutes,
+		NextAt: local(2026, 10, 29, 12, 0),
+	}
+	now := local(2026, 10, 29, 13, 0)
+	if want := local(2026, 10, 29, 11, 15); !r.IntervalStart(now).Equal(want) {
+		t.Errorf("counts from %v, want %v", r.IntervalStart(now), want)
 	}
 }

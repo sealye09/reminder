@@ -65,10 +65,11 @@ type Reminder struct {
 	Repeat    RepeatMode   `json:"repeat"`
 	Hour      int          `json:"hour"`
 	Minute    int          `json:"minute"`
-	Weekday   int          `json:"weekday"`        // 0 is Sunday, as time.Weekday.
-	Every     int          `json:"every"`          // the count of an interval repeat
-	Unit      IntervalUnit `json:"unit"`           // its unit
-	Work      []WorkPeriod `json:"work,omitempty"` // when it may fire; empty is all day
+	Weekday   int          `json:"weekday"`         // 0 is Sunday, as time.Weekday.
+	Every     int          `json:"every"`           // the count of an interval repeat
+	Unit      IntervalUnit `json:"unit"`            // its unit
+	Work      []WorkPeriod `json:"work,omitempty"`  // when it may fire; empty is all day
+	Start     time.Time    `json:"start,omitempty"` // the time of day an interval counts from
 	NextAt    time.Time    `json:"nextAt,omitempty"`
 	LastFired time.Time    `json:"lastFired,omitempty"`
 }
@@ -110,6 +111,12 @@ func (r *Reminder) Normalize() {
 		r.Every = clampDefault(r.Every, 30, 1440)
 	}
 	r.normalizeWork()
+	// An interval counts from a time of day; the date Start carries is a
+	// stand-in, kept the same so that saved settings do not change daily.
+	if !r.Start.IsZero() {
+		h, m, s := r.Start.Clock()
+		r.Start = time.Date(2000, 1, 1, h, m, s, 0, time.Local)
+	}
 }
 
 // normalizeWork pulls the work periods into the day. A period whose ends
@@ -139,6 +146,31 @@ func (r Reminder) Body() string {
 // from.
 func (r *Reminder) StartInterval(from time.Time) {
 	r.NextAt = from.Add(intervalStep(*r))
+}
+
+// RestartInterval starts an interval repeat from the time of day of at:
+// Start becomes that time of day, and the next run is one step after it
+// has come today.
+func (r *Reminder) RestartInterval(at time.Time) {
+	at = at.In(time.Local)
+	h, m, s := at.Clock()
+	r.Start = time.Date(2000, 1, 1, h, m, s, 0, time.Local)
+	r.StartInterval(r.IntervalStart(at))
+}
+
+// IntervalStart is when an interval repeat counts from on the day of now:
+// its start time of day, or for a reminder saved before it had one, the
+// step before its next run.
+func (r Reminder) IntervalStart(now time.Time) time.Time {
+	now = now.In(time.Local)
+	if !r.Start.IsZero() {
+		h, m, s := r.Start.In(time.Local).Clock()
+		return time.Date(now.Year(), now.Month(), now.Day(), h, m, s, 0, time.Local)
+	}
+	if !r.NextAt.IsZero() {
+		return r.NextAt.In(time.Local).Add(-intervalStep(r))
+	}
+	return now.Truncate(time.Minute)
 }
 
 // clampDefault is an interval count: at least one, defaulted when unset,

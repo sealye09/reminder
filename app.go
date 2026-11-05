@@ -201,7 +201,7 @@ func (a *app) setReminderEnabled(id string, on bool) {
 	}
 	r.Enabled = on
 	if on && r.Repeat == model.RepeatInterval && !r.NextAt.After(time.Now()) {
-		r.StartInterval(time.Now())
+		r.RestartInterval(time.Now())
 	}
 	a.changed()
 }
@@ -216,7 +216,7 @@ func (a *app) setRepeat(r *model.Reminder, m model.RepeatMode) {
 		if r.Every < 1 {
 			r.Every = 30
 		}
-		r.StartInterval(time.Now())
+		r.RestartInterval(time.Now())
 	}
 	a.changed()
 }

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -73,6 +74,17 @@ func TestView(t *testing.T) {
 	}
 	if !tt.HasText("间隔") || !tt.HasText("分钟") {
 		t.Errorf("texts %q with an interval repeat", tt.Texts())
+	}
+	// The interval counts from now, its default start time of day.
+	interval := a.settings.Reminders[1]
+	if interval.Start.IsZero() {
+		t.Error("the interval starts at no time")
+	}
+	if d := time.Until(interval.NextAt); d <= 0 || d > 30*time.Minute {
+		t.Errorf("next in %v, want one 30 minute step", d)
+	}
+	if !tt.HasText("开始时间") {
+		t.Errorf("texts %q without the start time", tt.Texts())
 	}
 
 	if err := tt.Click("删除提醒"); err != nil {
