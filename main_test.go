@@ -98,6 +98,28 @@ func TestView(t *testing.T) {
 	}
 }
 
+func TestReenableKeepsIntervalStart(t *testing.T) {
+	a := newTestApp(t)
+	start := time.Date(2000, 1, 1, 9, 0, 0, 0, time.Local)
+	reminder := model.Reminder{
+		ID: "interval", Enabled: true, Repeat: model.RepeatInterval,
+		Every: 30, Unit: model.UnitMinutes,
+		Start: start, NextAt: time.Now().Add(-time.Hour),
+	}
+	a.settings.Reminders = append(a.settings.Reminders, reminder)
+
+	a.setReminderEnabled(reminder.ID, false)
+	a.setReminderEnabled(reminder.ID, true)
+
+	got := a.findReminder(reminder.ID)
+	if !got.Start.Equal(start) {
+		t.Errorf("start %v, want the time of day kept %v", got.Start, start)
+	}
+	if next := model.NextDue(time.Now(), *got); !next.After(time.Now()) {
+		t.Errorf("next due %v, want a time ahead", next)
+	}
+}
+
 func TestNarrowView(t *testing.T) {
 	a := newTestApp(t)
 	// Under the breakpoint the window shows the list alone until a

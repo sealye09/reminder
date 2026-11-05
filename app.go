@@ -201,7 +201,9 @@ func (a *app) setReminderEnabled(id string, on bool) {
 	}
 	r.Enabled = on
 	if on && r.Repeat == model.RepeatInterval && !r.NextAt.After(time.Now()) {
-		r.RestartInterval(time.Now())
+		// Count from the start time kept: enabling again restarts the
+		// countdown, not the time of day it counts from.
+		r.StartInterval(r.IntervalStart(time.Now()))
 	}
 	a.changed()
 }
