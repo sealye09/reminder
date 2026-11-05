@@ -179,6 +179,7 @@ func (a *app) editor(c *ui.Context, t *ui.Theme, narrow bool) {
 					case model.RepeatInterval:
 						ui.Field(c, "间隔", func() { a.intervalField(c, r) })
 					}
+					ui.Field(c, "工作时间", func() { a.workField(c, t, r) })
 					ui.Field(c, "启用提醒", func() {
 						on := r.Enabled
 						if ui.Switch(c, &on).Changed() {
@@ -244,6 +245,54 @@ func (a *app) intervalField(c *ui.Context, r *model.Reminder) {
 			a.changed()
 		}
 	})
+}
+
+// workField edits the periods of the day in which a reminder may fire; no
+// period is all day.
+func (a *app) workField(c *ui.Context, t *ui.Theme, r *model.Reminder) {
+	ui.Column(c).Gap(8).Children(func() {
+		if len(r.Work) == 0 {
+			ui.Text(c, "全天").FontSize(12).TextColor(t.TextMuted)
+		}
+		for i := range r.Work {
+			a.workRow(c, t, r, i)
+		}
+		ui.Button(c, "＋ 添加时间段").OnClick(func() {
+			r.Work = append(r.Work, model.WorkPeriod{Start: 9 * 60, End: 18 * 60})
+			a.changed()
+		})
+	})
+}
+
+// workRow edits one work period: its start, its end, and its removal.
+func (a *app) workRow(c *ui.Context, t *ui.Theme, r *model.Reminder, i int) {
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		start := clockTime(r.Work[i].Start)
+		if ui.TimeInput(c, &start).Changed() {
+			r.Work[i].Start = clockMinutes(start)
+			a.changed()
+		}
+		ui.Text(c, "–").TextColor(t.TextMuted)
+		end := clockTime(r.Work[i].End)
+		if ui.TimeInput(c, &end).Changed() {
+			r.Work[i].End = clockMinutes(end)
+			a.changed()
+		}
+		ui.Button(c, "移除").OnClick(func() {
+			r.Work = append(r.Work[:i], r.Work[i+1:]...)
+			a.changed()
+		})
+	})
+}
+
+// clockTime is a time of day as the time the time input edits.
+func clockTime(minutes int) time.Time {
+	return time.Date(2000, 1, 1, minutes/60, minutes%60, 0, 0, time.Local)
+}
+
+// clockMinutes is a time in minutes from midnight.
+func clockMinutes(t time.Time) int {
+	return t.Hour()*60 + t.Minute()
 }
 
 func (a *app) footer(c *ui.Context, t *ui.Theme) {

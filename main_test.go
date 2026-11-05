@@ -39,6 +39,17 @@ func TestView(t *testing.T) {
 		t.Fatalf("%d reminders, selected %q", len(a.settings.Reminders), a.selected)
 	}
 
+	// A new reminder works all day until it gets a work period.
+	if !tt.HasText("工作时间") || !tt.HasText("全天") {
+		t.Errorf("texts %q without work periods", tt.Texts())
+	}
+	if err := tt.Click("＋ 添加时间段"); err != nil {
+		t.Fatal(err)
+	}
+	if work := a.settings.Reminders[1].Work; len(work) != 1 || work[0].Start != 9*60 || work[0].End != 18*60 {
+		t.Errorf("work periods %v", work)
+	}
+
 	// The new reminder opens in the editor: turn it off.
 	if err := tt.Click("启用提醒"); err != nil {
 		t.Fatal(err)

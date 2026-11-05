@@ -64,9 +64,15 @@ func (a *app) tick() {
 
 // fire runs on the main thread when reminders are due.
 func (a *app) fire(items []model.Due) {
+	now := time.Now()
 	for _, item := range items {
 		r := a.findReminder(item.ID)
 		if r == nil || !r.Enabled {
+			continue
+		}
+		// A timer that fired late, as one that slept through its time,
+		// still respects the work periods.
+		if !r.Allows(now) {
 			continue
 		}
 		r.LastFired = item.At.In(time.Local)

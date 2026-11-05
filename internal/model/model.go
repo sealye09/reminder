@@ -46,6 +46,17 @@ const (
 // ThemeOrder is the order the theme options show in.
 var ThemeOrder = []ThemeMode{ThemeSystem, ThemeLight, ThemeDark}
 
+// DayMinutes is the number of minutes in a day.
+const DayMinutes = 24 * 60
+
+// WorkPeriod is a span of the day, in minutes from midnight, in which a
+// reminder may fire. A period that ends before it starts runs past
+// midnight, as 22:00 to 06:00 does.
+type WorkPeriod struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
+}
+
 // Reminder is one alarm the app keeps.
 type Reminder struct {
 	ID        string       `json:"id"`
@@ -54,9 +65,10 @@ type Reminder struct {
 	Repeat    RepeatMode   `json:"repeat"`
 	Hour      int          `json:"hour"`
 	Minute    int          `json:"minute"`
-	Weekday   int          `json:"weekday"` // 0 is Sunday, as time.Weekday.
-	Every     int          `json:"every"`   // the count of an interval repeat
-	Unit      IntervalUnit `json:"unit"`    // its unit
+	Weekday   int          `json:"weekday"`        // 0 is Sunday, as time.Weekday.
+	Every     int          `json:"every"`          // the count of an interval repeat
+	Unit      IntervalUnit `json:"unit"`           // its unit
+	Work      []WorkPeriod `json:"work,omitempty"` // when it may fire; empty is all day
 	NextAt    time.Time    `json:"nextAt,omitempty"`
 	LastFired time.Time    `json:"lastFired,omitempty"`
 }
@@ -96,6 +108,21 @@ func (r *Reminder) Normalize() {
 	default:
 		r.Unit = UnitMinutes
 		r.Every = clampDefault(r.Every, 30, 1440)
+	}
+	r.normalizeWork()
+}
+
+// normalizeWork pulls the work periods into the day. A period whose ends
+// meet is left empty: the reminder then fires at no time of day until the
+// user chooses one, rather than all day.
+func (r *Reminder) normalizeWork() {
+	if len(r.Work) == 0 {
+		r.Work = nil
+		return
+	}
+	for i := range r.Work {
+		r.Work[i].Start = clamp(r.Work[i].Start, 0, DayMinutes-1)
+		r.Work[i].End = clamp(r.Work[i].End, 0, DayMinutes-1)
 	}
 }
 

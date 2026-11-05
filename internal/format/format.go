@@ -82,5 +82,9 @@ func NextTimeText(locale string, now time.Time, r model.Reminder) string {
 	if !r.Enabled {
 		return "已暂停"
 	}
-	return When(locale, now, model.NextDue(now, r))
+	at := model.NextDue(now, r)
+	if at.IsZero() {
+		return "不在工作时间"
+	}
+	return When(locale, now, at)
 }

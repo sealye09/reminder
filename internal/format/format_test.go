@@ -36,4 +36,13 @@ func TestNextTimeText(t *testing.T) {
 	if got, want := NextTimeText(FallbackLocale, now, r), "已暂停"; got != want {
 		t.Errorf("paused: got %q, want %q", got, want)
 	}
+
+	// A reminder whose time of day is outside its work periods never comes.
+	never := model.Reminder{
+		Enabled: true, Repeat: model.RepeatDaily, Hour: 9, Minute: 0,
+		Work: []model.WorkPeriod{{Start: 13 * 60, End: 18 * 60}},
+	}
+	if got, want := NextTimeText(FallbackLocale, now, never), "不在工作时间"; got != want {
+		t.Errorf("outside the work periods: got %q, want %q", got, want)
+	}
 }

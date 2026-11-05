@@ -87,3 +87,77 @@ func TestNextPlanSharesOneTime(t *testing.T) {
 		t.Errorf("at %v, want %v", p.Items[0].At, want)
 	}
 }
+
+func TestNextDueWorkPeriods(t *testing.T) {
+	work := []WorkPeriod{{Start: 9 * 60, End: 12 * 60}, {Start: 14 * 60, End: 18 * 60}}
+	now := local(2026, 10, 29, 8, 0)
+
+	r := Reminder{Hour: 9, Repeat: RepeatDaily, Work: work}
+	if want := local(2026, 10, 29, 9, 0); !NextDue(now, r).Equal(want) {
+		t.Errorf("inside a period: got %v, want %v", NextDue(now, r), want)
+	}
+
+	// A period covers its start and not its end.
+	r.Hour = 12
+	if got := NextDue(now, r); !got.IsZero() {
+		t.Errorf("the end of a period: got %v, want never", got)
+	}
+	r.Hour, r.Minute = 14, 0
+	if want := local(2026, 10, 29, 14, 0); !NextDue(now, r).Equal(want) {
+		t.Errorf("the start of a period: got %v, want %v", NextDue(now, r), want)
+	}
+
+	// Outside every period, a daily reminder never comes.
+	r.Hour, r.Minute = 13, 0
+	if got := NextDue(now, r); !got.IsZero() {
+		t.Errorf("between periods: got %v, want never", got)
+	}
+}
+
+func TestWorkPeriodPastMidnight(t *testing.T) {
+	work := []WorkPeriod{{Start: 22 * 60, End: 6 * 60}}
+	now := local(2026, 10, 29, 20, 0)
+
+	if r := (Reminder{Hour: 23, Repeat: RepeatDaily, Work: work}); !NextDue(now, r).Equal(local(2026, 10, 29, 23, 0)) {
+		t.Errorf("late: got %v", NextDue(now, r))
+	}
+	if r := (Reminder{Hour: 3, Repeat: RepeatDaily, Work: work}); !NextDue(now, r).Equal(local(2026, 10, 30, 3, 0)) {
+		t.Errorf("early: got %v", NextDue(now, r))
+	}
+	if r := (Reminder{Hour: 12, Repeat: RepeatDaily, Work: work}); !NextDue(now, r).IsZero() {
+		t.Errorf("noon: got %v, want never", NextDue(now, r))
+	}
+}
+
+func TestNextIntervalWaitsForWork(t *testing.T) {
+	r := Reminder{
+		Repeat: RepeatInterval, Every: 30, Unit: UnitMinutes,
+		Work:   []WorkPeriod{{Start: 9 * 60, End: 18 * 60}},
+		NextAt: local(2026, 10, 29, 17, 45),
+	}
+	// The next step, 18:15, is past the period: it waits for the morning.
+	if want := local(2026, 10, 30, 9, 0); !NextDue(local(2026, 10, 29, 17, 50), r).Equal(want) {
+		t.Errorf("past the period: got %v, want %v", NextDue(local(2026, 10, 29, 17, 50), r), want)
+	}
+
+	// Inside the period the interval runs as usual.
+	r.NextAt = local(2026, 10, 29, 9, 0)
+	if want := local(2026, 10, 29, 9, 30); !NextDue(local(2026, 10, 29, 9, 5), r).Equal(want) {
+		t.Errorf("inside the period: got %v, want %v", NextDue(local(2026, 10, 29, 9, 5), r), want)
+	}
+}
+
+func TestNextPlanSkipsRemindersOutsideWork(t *testing.T) {
+	now := local(2026, 10, 29, 8, 0)
+	reminders := []Reminder{
+		{
+			ID: "evening", Enabled: true, Repeat: RepeatDaily, Hour: 20,
+			Work: []WorkPeriod{{Start: 9 * 60, End: 18 * 60}},
+		},
+		{ID: "morning", Enabled: true, Repeat: RepeatDaily, Hour: 9},
+	}
+	p := NextPlan(now, reminders)
+	if len(p.Items) != 1 || p.Items[0].ID != "morning" {
+		t.Errorf("items %v, want only the morning reminder", p.Items)
+	}
+}

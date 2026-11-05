@@ -14,6 +14,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	s.Reminders[0].Hour, s.Reminders[0].Minute = 7, 30
 	s.Reminders[0].Repeat = RepeatWeekly
 	s.Reminders[0].Weekday = int(time.Friday)
+	s.Reminders[0].Work = []WorkPeriod{{Start: 9 * 60, End: 12 * 60}, {Start: 14 * 60, End: 18 * 60}}
 	s.Reminders[0].LastFired = local(2026, 10, 29, 7, 30)
 	s.Reminders = append(s.Reminders, Reminder{
 		ID: "second", Enabled: false, Message: "起来走走",
@@ -32,6 +33,9 @@ func TestSettingsRoundTrip(t *testing.T) {
 		first.Repeat != RepeatWeekly || first.Weekday != int(time.Friday) ||
 		!first.LastFired.Equal(s.Reminders[0].LastFired) {
 		t.Errorf("first reminder %+v", first)
+	}
+	if len(first.Work) != 2 || first.Work[1].Start != 14*60 || first.Work[1].End != 18*60 {
+		t.Errorf("work periods %v", first.Work)
 	}
 	second := loaded.Reminders[1]
 	if second.ID != "second" || second.Enabled || second.Every != 2 ||
