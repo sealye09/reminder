@@ -23,6 +23,10 @@ type app struct {
 
 	win  *mygo.Window
 	tray *mygo.Tray
+	// notes are the notifications shown, by ID. A reminder that fires again
+	// shows a notification under the same ID: the one before it is closed
+	// first, so that the tray icon it borrowed is free for the next.
+	notes map[string]*mygo.Notification
 
 	plans    chan model.Plan
 	done     chan struct{}
@@ -41,6 +45,7 @@ func newApp() *app {
 	a := &app{
 		plans: make(chan model.Plan, 1),
 		done:  make(chan struct{}),
+		notes: map[string]*mygo.Notification{},
 	}
 	a.settings = model.DefaultSettings()
 	if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
